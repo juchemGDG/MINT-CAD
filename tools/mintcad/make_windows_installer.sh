@@ -14,6 +14,8 @@ OUT="${1:-$ROOT/build/mintcad-dist-windows}"
 ENVDIR="$ROOT/.pixi/envs/default"
 WIN="$ROOT/tools/mintcad/windows"
 VERSION="$(sed -En 's/^#define FCVersion(Major|Minor|Point) *"(.*)"/\2/p' "$ROOT/build/release/src/Build/Version.h" | tr -d '\r' | paste -sd. -)"
+REV="$(sed -En 's/^REVISION *= *([0-9]+).*/\1/p' "$ROOT/src/Mod/MintCAD/MintCADVersion.py")"  # MINT-CAD-Stand
+VERSION="$VERSION.$REV"
 NAME="MINT-CAD-${VERSION}-Windows-x86_64"
 APP="$OUT/$NAME"          # der fertige Programmordner
 INST="$OUT/installer"     # Arbeitskopie der NSIS-Skripte
@@ -89,8 +91,8 @@ import datetime, os
 v = "$VERSION".split(".")
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "version.nsh"), "w", encoding="utf-8").write(
     '!define COPYRIGHT_YEAR %d\n!define APP_VERSION_MAJOR "%s"\n!define APP_VERSION_MINOR "%s"\n'
-    '!define APP_VERSION_PATCH "%s"\n!define APP_VERSION_REVISION "0"\n!define APP_NAME "MINT-CAD"\n'
-    % (datetime.date.today().year, v[0], v[1], v[2]))
+    '!define APP_VERSION_PATCH "%s"\n!define APP_VERSION_REVISION "%s"\n!define APP_NAME "MINT-CAD"\n'
+    % (datetime.date.today().year, v[0], v[1], v[2], v[3] if len(v) > 3 else 0))
 PY
 sed -i "s|bin\\\\freecadcmd.exe|bin\\\\MINT-CADcmd.exe|" "$INST/Settings.nsh"
 D="$INST/include/declarations.nsh"

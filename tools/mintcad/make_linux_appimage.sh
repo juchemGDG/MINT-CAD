@@ -16,6 +16,8 @@ USR="$APPDIR/usr"
 STAGE="$OUT/stage"
 ARCH="$(uname -m)"
 VERSION="$(sed -En 's/^#define FCVersion(Major|Minor|Point) *"(.*)"/\2/p' "$ROOT/build/release/src/Build/Version.h" | paste -sd. -)"
+REV="$(sed -En 's/^REVISION *= *([0-9]+).*/\1/p' "$ROOT/src/Mod/MintCAD/MintCADVersion.py")"  # MINT-CAD-Stand
+VERSION="$VERSION.$REV"
 NAME="MINT-CAD-${VERSION}-Linux-${ARCH}"
 
 echo "== Vorbereiten ($VERSION, $ARCH)"

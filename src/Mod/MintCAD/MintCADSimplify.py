@@ -165,7 +165,8 @@ class _Simplifier:
 
     def modifyMenuBar(self):
         # Kurzanleitung im Hilfe-Menü vor „Über“ einfügen
-        actions = [{"insert": "MintCAD_QuickGuide", "menuItem": "Std_About"}]
+        actions = [{"insert": "MintCAD_QuickGuide", "menuItem": "Std_About"},
+                   {"insert": "MintCAD_Update", "menuItem": "Std_About"}]
         return actions + [{"remove": name} for name in HIDE_MENUS + HIDE_COMMANDS]
 
 
