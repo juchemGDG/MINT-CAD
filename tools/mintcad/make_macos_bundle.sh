@@ -51,6 +51,8 @@ find . -name '*.a' -delete
 rm -f lib/libLTO* lib/qt6/bin/{qdoc,lupdate,lrelease,lconvert,qtattributionsscanner}
 rm -f lib/python3.11/site-packages/PySide6/{Qt3D*,QtCharts,QtDataVisualization,QtGraphs*,QtSpatialAudio,QtMultimedia*,QtQuick3D}.cpython-311-darwin.so
 find . -name '__pycache__' -type d -prune -exec rm -rf {} +
+# Sicherungen von conda
+rm -rf __clobbers__
 mv bin bin_tmp && mkdir bin
 # Der Prozessname erscheint im Programmmenü ("Über …", "… beenden"), deshalb MINT-CAD statt freecad
 mv bin_tmp/FreeCAD bin/MINT-CAD
@@ -119,15 +121,35 @@ cp "$ROOT/package/rattler-build/osx/resources/freecad-doc.icns" "$ROOT/package/r
 echo "== Paket prüfen"
 "$ENVDIR/bin/python" -I "$MAC/check_bundle.py" "$APP" "$ROOT" | tee "$OUT/check.log"
 
+echo "== Python vorkompilieren"
+# Die Signatur versiegelt den Inhalt der App. Fehlen .pyc-Dateien, legt Python sie beim Start in der App an
+# (__pycache__) und die Signatur ist ungültig. Deshalb vorher alles übersetzen; Dateien mit veralteter
+# Syntax (z. B. Vorlagen) werden übersprungen.
+"$ENVDIR/bin/python" -I -m compileall -q -j 0 "$RES" >/dev/null 2>&1 || true
+
+# Links auf entfernte Compiler-Werkzeuge (clang, ld, ar …) zeigen ins Leere; codesign --strict lehnt das ab.
+# Erst hier, weil frühere Schritte noch Programme entfernen
+find "$RES" -type l ! -exec test -e {} \; -delete
+
 echo "== Ad-hoc signieren"
 find "$RES" -type f \( -name '*.dylib' -o -name '*.so' -o -path '*/bin/*' \) -print0 \
     | xargs -0 -n 40 -P 8 codesign --force --sign - >/dev/null 2>&1 || true
 codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP/Contents/MacOS/MINT-CAD"
 
 echo "== Rauchtest"
-env -i HOME="$OUT/smoke-home" PREFIX="$RES" PYTHONHOME="$RES" PYTHONPATH="$RES" \
+# ohne .pyc-Dateien: nach dem Signieren darf sich in der App nichts mehr ändern
+env -i HOME="$OUT/smoke-home" PREFIX="$RES" PYTHONHOME="$RES" PYTHONPATH="$RES" PYTHONDONTWRITEBYTECODE=1 \
     "$RES/bin/freecadcmd" -c "import FreeCAD, Part, Sketcher, PartDesign, TechDraw, Draft, Fem, Assembly, Mesh, Spreadsheet; print('Module OK', FreeCAD.getHomePath())"
 rm -rf "$OUT/smoke-home"
+
+echo "== Signatur prüfen"
+if ! codesign --verify --deep --strict "$APP"; then
+    echo "Signatur ungültig (wurde nach dem Signieren etwas in der App geändert?):"
+    codesign --verify --deep --strict --verbose=4 "$APP" 2>&1 | tail -20
+    echo "Links, die ins Leere zeigen:"
+    find "$APP" -type l ! -exec test -e {} \; -print | head -20
+    exit 1
+fi
 
 echo "== DMG"
 DMGROOT="$OUT/dmg"
