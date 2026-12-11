@@ -22,6 +22,10 @@ import MintCADHelp
 
 MintCADHelp.register()
 
+import MintCADKI
+
+MintCADKI.register()
+
 import MintCADRibbon
 from PySide6 import QtCore as _QtCore
 
@@ -40,3 +44,7 @@ _QtCore.QTimer.singleShot(1100, MintCADRadial.install)
 import MintCADParams
 
 _QtCore.QTimer.singleShot(1200, MintCADParams.install_fields)
+
+# KI-Assistent: Bereich am rechten Rand (Code aus dem KI-Chat übernehmen und berechnen)
+if FreeCAD.ParamGet("User parameter:BaseApp/Preferences/MintCAD").GetBool("KIAssistent", True):
+    _QtCore.QTimer.singleShot(1300, MintCADKI.install)

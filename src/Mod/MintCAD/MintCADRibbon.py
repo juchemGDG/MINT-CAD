@@ -68,6 +68,7 @@ SKETCH_TAB = (
 # Kurze deutsche Beschriftungen für große Schaltflächen (Befehl -> Text); sonst die FreeCAD-Übersetzung
 LABELS = {
     "MintCAD_Parameters": "Parameter",
+    "MintCAD_KI": "KI-Assistent",
     "PartDesign_Body": "Körper",
     "PartDesign_CompSketches": "Skizze",
     "Sketcher_ValidateSketch": "Prüfen",

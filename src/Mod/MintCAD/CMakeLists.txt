@@ -11,6 +11,10 @@ SET(MintCAD_SRCS
     MintCADTimeline.py
     MintCADRadial.py
     MintCADParams.py
+    MintCADKI.py
+    MintCADKIParams.py
+    MintCADKIPrompts.py
+    MintCADKIRunner.py
 )
 SOURCE_GROUP("" FILES ${MintCAD_SRCS})
 
