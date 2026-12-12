@@ -28,6 +28,7 @@ SOURCE_GROUP("" FILES ${MintCAD_SRCS})
 # Musterlösungen der Aufgabensammlung (KI-Assistent → Aufgaben)
 SET(MintCAD_Aufgaben
     Aufgaben/aufgabe3_stiftehalter.py
+    Aufgaben/aufgabe6_winkel.py
     Aufgaben/aufgabe7_regalwinkel.py
 )
 

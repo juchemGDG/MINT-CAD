@@ -2,7 +2,8 @@
 """MINT-CAD KI-Assistent: Aufgabensammlung mit Kontrollmaßen, Hilfen und Musterlösung.
 
 Aufgaben, Maße, Kontrollwerte und Hilfen stammen aus NIT-CAD (docs/anleitung/aufgaben.md,
-app/beispiele/aufgabe3_stiftehalter_freecad.py, aufgabe7_regalwinkel_freecad.py) von Volker Rust,
+app/beispiele/aufgabe3_stiftehalter_freecad.py, aufgabe6_winkel_freecad.py,
+aufgabe7_regalwinkel_freecad.py) von Volker Rust,
 MIT-Lizenz. Die Musterlösungen sind für MINT-CAD neu geschrieben: Skizze + Part Design statt Part,
 damit die Lernenden jeden Schritt in der Zeitleiste sehen und weiterbearbeiten können.
 Die Skripte liegen im Unterordner Aufgaben/.
@@ -49,6 +50,44 @@ AUFGABEN = [
         "weiter": "Doppelklick auf die Skizze „Bohrbild“ in der Zeitleiste: Dort siehst du die sechs Kreise. Ergänze "
                   "eine dritte Reihe: Wie groß darf <code>abstand</code> höchstens sein, damit vorn und hinten noch "
                   "2 mm Wand stehen bleiben?",
+    },
+    {
+        "titel": "Winkel mit Fase und Bohrungen",
+        "stufe": "🟡 Stufe 2 · Fortgeschritten",
+        "datei": "aufgabe6_winkel.py",
+        "dokument": "Winkel",
+        "lernziel": "Ein Profil skizzieren und aufpolstern, eine bestimmte Kante finden und anfasen (Chamfer), "
+                    "Bohrungen in zwei Richtungen.",
+        "auftrag": [
+            "ein Haltewinkel, wie ihn Maschinenbauer oft zeichnen",
+            "Grundplatte 60 × 40 × 8 mm; am rechten Ende ein aufrechter Schenkel, 12 mm dick, Gesamthöhe 30 mm",
+            "an der oberen Innenkante des Schenkels eine Fase 3 mm",
+            "in der Mitte der freien Platte eine Bohrung Ø 8 mm, senkrecht",
+            "zwei Befestigungslöcher Ø 5 mm, je 8 mm vom linken und vorderen bzw. hinteren Rand",
+            "eine Querbohrung Ø 6 mm waagerecht durch den Schenkel, mittig in der Breite und auf halber Höhe "
+            "zwischen Platte und Oberkante",
+        ],
+        "kontrolle": "Maße 60 × 40 × 30 mm, Volumen etwa 28 500 mm³ (28,5 cm³).",
+        "hilfen": [
+            ("Ein Profil statt zwei Quader",
+             "Platte und Schenkel sind zusammen ein Profil in der Vorderansicht (Ebene XZ): (0, 0), (60, 0), "
+             "(60, 30), (48, 30), (48, 8), (0, 8). Ein Pad zieht es 40 mm in die Breite."),
+            ("Die richtige Kante finden",
+             "In der Oberfläche: die Kante anklicken und auf <b>Fase</b> klicken. Im Skript: Ein Körper hat viele "
+             "Kanten (<code>winkel.Shape.Edges</code>). Die gesuchte liegt ganz oben (z = 30) und innen "
+             "(x = 60 − 12 = 48): Liegen <code>ZMin</code> und <code>ZMax</code> ihrer <code>BoundBox</code> bei 30 "
+             "und <code>XMin</code> und <code>XMax</code> bei 48, ist es die richtige. Dann "
+             "<code>PartDesign::Chamfer</code> mit <code>Base = (winkel, [\"EdgeN\"])</code> und "
+             "<code>Size = fase</code>."),
+            ("Waagerecht bohren",
+             "Für die Querbohrung kommt der Kreis in eine Skizze auf der Außenseite des Schenkels (Ebene YZ bei "
+             "x = 60). Die Tasche „ThroughAll“ schneidet von dort waagerecht durch den Schenkel."),
+        ],
+        "chat": "Wie finde ich in meinem MINT-CAD-Skript die obere Innenkante meines Winkels, um nur diese eine "
+                "Kante mit PartDesign::Chamfer anzufasen? Erklär es mir an meinem Code.",
+        "weiter": "Erstelle im Arbeitsbereich <b>TechDraw</b> eine technische Zeichnung mit drei Ansichten: Fase, "
+                  "Stufe und alle Bohrungen erscheinen, verdeckte Kanten gestrichelt. Vergleiche sie mit einer "
+                  "Zeichnung, die du von Hand gemacht hast.",
     },
     {
         "titel": "Regalwinkel (mit FEM)",
