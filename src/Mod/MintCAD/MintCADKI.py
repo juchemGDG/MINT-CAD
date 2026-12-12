@@ -221,6 +221,12 @@ class KIPanel(QtWidgets.QWidget):
         fm.addAction("Editor leeren", lambda: self.editor.replace_all(""))
         files.setMenu(fm)
         top.addWidget(files)
+        tasks = QtWidgets.QToolButton()
+        tasks.setText("📚 Aufgaben")
+        tasks.setToolTip("Aufgaben mit Kontrollmaßen, Hilfen und Musterlösung")
+        tasks.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextOnly)
+        tasks.clicked.connect(self.show_tasks)
+        top.addWidget(tasks)
         top.addStretch(1)
 
         self.auto = QtWidgets.QCheckBox("Auto-Übernahme")
@@ -503,6 +509,15 @@ class KIPanel(QtWidgets.QWidget):
         dlg = getattr(self, "_template_dlg", None)
         if dlg is None:
             dlg = self._template_dlg = VorlageDialog(KP.VORLAGE_MINTCAD, self._copy_silent, Gui.getMainWindow())
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+
+    def show_tasks(self):
+        dlg = getattr(self, "_tasks_dlg", None)
+        if dlg is None:
+            from MintCADKIAufgaben import AufgabenDialog
+            dlg = self._tasks_dlg = AufgabenDialog(self, Gui.getMainWindow())
         dlg.show()
         dlg.raise_()
         dlg.activateWindow()

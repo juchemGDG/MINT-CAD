@@ -13,6 +13,7 @@ SET(MintCAD_SRCS
     MintCADParams.py
     MintCADFem.py
     MintCADKI.py
+    MintCADKIAufgaben.py
     MintCADKIFem.py
     MintCADKIParams.py
     MintCADKIPrompts.py
@@ -24,17 +25,30 @@ SET(MintCAD_SRCS
 )
 SOURCE_GROUP("" FILES ${MintCAD_SRCS})
 
-ADD_CUSTOM_TARGET(MintCAD ALL
-    SOURCES ${MintCAD_SRCS}
+# Musterlösungen der Aufgabensammlung (KI-Assistent → Aufgaben)
+SET(MintCAD_Aufgaben
+    Aufgaben/aufgabe3_stiftehalter.py
+    Aufgaben/aufgabe7_regalwinkel.py
 )
 
-fc_copy_sources(MintCAD "${CMAKE_BINARY_DIR}/Mod/MintCAD" ${MintCAD_SRCS})
+ADD_CUSTOM_TARGET(MintCAD ALL
+    SOURCES ${MintCAD_SRCS} ${MintCAD_Aufgaben}
+)
+
+fc_copy_sources(MintCAD "${CMAKE_BINARY_DIR}/Mod/MintCAD" ${MintCAD_SRCS} ${MintCAD_Aufgaben})
 
 INSTALL(
     FILES
         ${MintCAD_SRCS}
     DESTINATION
         Mod/MintCAD
+)
+
+INSTALL(
+    FILES
+        ${MintCAD_Aufgaben}
+    DESTINATION
+        Mod/MintCAD/Aufgaben
 )
 
 # Einheitlicher MINT-CAD-Icon-Satz: aus den FreeCAD-Icons erzeugt und unter <Home>/icons abgelegt.
