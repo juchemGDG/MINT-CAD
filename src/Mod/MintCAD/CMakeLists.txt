@@ -11,10 +11,13 @@ SET(MintCAD_SRCS
     MintCADTimeline.py
     MintCADRadial.py
     MintCADParams.py
+    MintCADFem.py
     MintCADKI.py
+    MintCADKIFem.py
     MintCADKIParams.py
     MintCADKIPrompts.py
     MintCADKIRunner.py
+    MintCADKISicherheit.py
     MintCADUpdate.py
     MintCADUpdater.py
     MintCADVersion.py

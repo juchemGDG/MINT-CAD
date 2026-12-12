@@ -9,7 +9,8 @@ Arbeitsweise wie in der CAD-Werkbank, aber direkt in MINT-CAD:
   4. Maße mit den Reglern ändern; Fehler mit „Fehler kopieren“ zurück in den Chat geben.
 
 Der Chat läuft im normalen Browser, weil MINT-CAD keinen eingebetteten Browser (QtWebEngine) enthält.
-Die Ausführung steht in MintCADKIRunner.py, die Regler in MintCADKIParams.py.
+Die Ausführung steht in MintCADKIRunner.py, die Regler in MintCADKIParams.py, die Festigkeitsrechnung
+(Reiter FEM) in MintCADKIFem.py, die Sicherheitsprüfung in MintCADKISicherheit.py.
 """
 
 import keyword
@@ -22,6 +23,8 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 import MintCADKIPrompts as KP
 import MintCADKIRunner as Runner
+import MintCADKISicherheit as Sicherheit
+from MintCADKIFem import FemPanel
 from MintCADKIParams import ParamPanel, parse_params
 
 PREFS = "User parameter:BaseApp/Preferences/MintCAD/KI"
@@ -66,6 +69,8 @@ class _Highlighter(QtGui.QSyntaxHighlighter):
 
 class CodeEditor(QtWidgets.QPlainTextEdit):
     run_requested = QtCore.Signal()
+    # „Erklär mir das“: Zeilen, erste und letzte Zeilennummer (ab 1), markierter Teil einer Zeile
+    explain = QtCore.Signal(str, int, int, str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -97,6 +102,28 @@ class CodeEditor(QtWidgets.QPlainTextEdit):
             self.insertPlainText("    ")
             return
         super().keyPressEvent(e)
+
+    def contextMenuEvent(self, e):
+        menu = self.createStandardContextMenu()
+        menu.insertSeparator(menu.actions()[0] if menu.actions() else None)
+        act = QtGui.QAction("💬 Erklär mir das (Frage für den Chat kopieren)", menu)
+        act.triggered.connect(self.request_explain)
+        menu.insertAction(menu.actions()[0], act)
+        menu.exec(e.globalPos())
+
+    def request_explain(self):
+        """Markierte Zeilen (oder die Zeile am Cursor) als Frage für den Chat."""
+        cur = self.textCursor()
+        doc = self.document()
+        a, b = sorted((cur.selectionStart(), cur.selectionEnd()))
+        first = doc.findBlock(a).blockNumber()
+        last = doc.findBlock(max(a, b - 1) if b > a else a).blockNumber()
+        lines = [doc.findBlockByNumber(i).text() for i in range(first, last + 1)]
+        focus = cur.selectedText().strip() if first == last and cur.hasSelection() else ""
+        if focus == lines[0].strip():
+            focus = ""
+        if "".join(lines).strip():
+            self.explain.emit("\n".join(lines), first + 1, last + 1, focus)
 
     def replace_all(self, text):
         """Text ersetzen, ohne den Rückgängig-Verlauf des Editors zu löschen."""
@@ -132,6 +159,7 @@ class KIPanel(QtWidgets.QWidget):
         self._doc_name = None
         self._stored_seen = None
         self._last_clip = QtWidgets.QApplication.clipboard().text()  # alten Inhalt nicht übernehmen
+        self._approved = set()   # auffällige Zeilen, denen zugestimmt wurde (MintCADKISicherheit)
         self._build()
 
         self._param_timer = QtCore.QTimer(self, singleShot=True, interval=200)
@@ -167,9 +195,18 @@ class KIPanel(QtWidgets.QWidget):
         m.addSeparator()
         m.addAction("Aktuellen Stand kopieren", self.copy_state)
         self.act_error = m.addAction("Fehler kopieren", self.copy_error)
+        m.addAction("Erklär mir das: markierte Zeilen erklären lassen", self.editor_explain)
+        self.act_fem = m.addAction("FEM-Ergebnis kopieren", lambda: self.fem.copy_report())
         m.addSeparator()
         m.addAction("Für Lehrkräfte: Dialogpartner-Vorlage …", self.show_template)
-        m.addAction("Chat-Adresse ändern …", self.change_url)
+        um = m.addMenu("KI-Chat-Adresse")
+        for name, url, tip in KP.CHAT_PRESETS:
+            a = um.addAction(name, lambda u=url: self.set_url(u))
+            a.setToolTip(tip)
+        um.addSeparator()
+        um.addAction("Eigene Adresse …", self.change_url)
+        um.setToolTipsVisible(True)
+        m.aboutToShow.connect(self._update_buttons)
         chat.setMenu(m)
         top.addWidget(chat)
 
@@ -199,8 +236,12 @@ class KIPanel(QtWidgets.QWidget):
         self.editor = CodeEditor()
         self.editor.run_requested.connect(lambda: self.run(source="Editor"))
         self.editor.textChanged.connect(self._on_text)
+        self.editor.explain.connect(self.explain)
+        self.fem = FemPanel(self._copy)
         self.tabs.addTab(self.params, "Parameter")
         self.tabs.addTab(self.editor, "Code")
+        self.tabs.addTab(self.fem, "FEM")
+        self.tabs.setTabToolTip(2, "Festigkeit berechnen: Einspannung und Kraft wählen, Werkstoff, Ergebnis in Farbe")
         lay.addWidget(self.tabs, 1)
 
         row = QtWidgets.QHBoxLayout()
@@ -223,7 +264,14 @@ class KIPanel(QtWidgets.QWidget):
         self.log.setToolTip("Klick auf eine Fehlermeldung zeigt die Zeile im Code")
         self.log.itemClicked.connect(self._goto)
         lay.addWidget(self.log)
+        # Im Reiter FEM gelten eigene Knöpfe und Meldungen: KI-Knöpfe und Liste ausblenden
+        self.tabs.currentChanged.connect(self._tab_changed)
         self._update_buttons()
+
+    def _tab_changed(self, _i):
+        ki = self.tabs.currentWidget() is not self.fem
+        for w in (self.btn_run, self.btn_err, self.log):
+            w.setVisible(ki)
 
     # ---------- Meldungen
     def _log(self, kind, text, line=0, clear=False):
@@ -252,6 +300,7 @@ class KIPanel(QtWidgets.QWidget):
         has_problem = bool(r and (r.errors or r.warnings))
         self.btn_err.setEnabled(has_problem)
         self.act_error.setEnabled(has_problem)
+        self.act_fem.setEnabled(bool(getattr(self, "fem", None) and self.fem.summary))
 
     # ---------- Code laden und ändern
     def load_code(self, code, source):
@@ -285,10 +334,14 @@ class KIPanel(QtWidgets.QWidget):
         if not code.strip():
             self._log("warn", "Kein Code vorhanden. Code im Chat kopieren oder über Datei einfügen.", clear=True)
             return
+        if not self._approve(code):
+            return
         doc = FreeCAD.ActiveDocument
         if doc is None:
             doc = FreeCAD.newDocument("KI_Modell")
-        foreign = Runner.foreign_dependents(doc)
+        # Die FEM-Analyse aus dem Reiter FEM wird mit entfernt und danach am neuen Körper neu angelegt
+        fem_names = self.fem.fem_names(doc)
+        foreign = [o for o in Runner.foreign_dependents(doc) if o.Name not in fem_names]
         if foreign:
             names = ", ".join(o.Label for o in foreign[:6])
             ans = QtWidgets.QMessageBox.question(
@@ -302,7 +355,7 @@ class KIPanel(QtWidgets.QWidget):
             gdoc.resetEdit()
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
-            res = Runner.run(code, doc, also_remove=[o.Name for o in foreign])
+            res = Runner.run(code, doc, also_remove=[o.Name for o in foreign] + sorted(fem_names))
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         self._result = res
@@ -311,7 +364,45 @@ class KIPanel(QtWidgets.QWidget):
         self._show_result(res, source)
         if res.ok:
             self._after_success(doc, res)
+            self.fem.rebind(doc, res.body)
         self._update_buttons()
+
+    def _approve(self, code):
+        """Sicherheitsprüfung: Bei auffälligen Befehlen erst nach ausdrücklicher Zustimmung rechnen."""
+        found = Sicherheit.scan_python(code)
+        lines = Sicherheit.flagged_lines(code)
+        if not found or lines <= self._approved:
+            return True
+        text = "\n".join("Zeile %d: %s" % (n, m) for n, m in found[:8])
+        box = QtWidgets.QMessageBox(Gui.getMainWindow())
+        box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
+        box.setWindowTitle("KI-Assistent – Sicherheitsprüfung")
+        box.setText("Dieses Skript enthält Befehle, die für eine Konstruktion nicht nötig sind:")
+        box.setInformativeText(text + "\n\nEin Skript läuft mit allen Rechten von MINT-CAD. Nur ausführen, wenn "
+                               "du weißt, was diese Zeilen tun. Sonst im Chat um ein Skript ohne diese Befehle bitten.")
+        run = box.addButton("Trotzdem ausführen", QtWidgets.QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton("Nicht ausführen", QtWidgets.QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is not run:
+            self._log("warn", "Nicht ausgeführt (Sicherheitsprüfung).")
+            return False
+        self._approved |= lines
+        return True
+
+    def _warn_flagged(self, code):
+        """Auffällige Zeilen rot melden; True, wenn es welche gibt (dann nicht automatisch rechnen)."""
+        found = Sicherheit.scan_python(code)
+        if not found or Sicherheit.flagged_lines(code) <= self._approved:
+            return False
+        self._log("error", "Sicherheitsprüfung: Das Skript enthält Befehle, die für eine Konstruktion nicht "
+                           "nötig sind. Es wird nicht automatisch berechnet.")
+        for n, m in found[:8]:
+            self._log("warn", m, n)
+        self._log("info", "Erst die markierten Zeilen ansehen, dann ▶ Berechnen – oder im Chat um ein Skript "
+                          "ohne diese Befehle bitten.")
+        self.tabs.setCurrentWidget(self.editor)
+        self.editor.mark_line(found[0][0])
+        return True
 
     def _show_result(self, res, source):
         self.log.clear()
@@ -368,13 +459,15 @@ class KIPanel(QtWidgets.QWidget):
         if code.strip() == self.editor.toPlainText().strip():
             return
         self.load_code(code, "aus dem Chat")
-        self.run(source="Chat")
+        if not self._warn_flagged(code):
+            self.run(source="Chat")
 
     def _sync_document(self):
         """Skript des aktiven Dokuments in den Editor holen (Dokument gewechselt, geöffnet oder Rückgängig)."""
         doc = FreeCAD.ActiveDocument
         if doc is None:
             return
+        self.fem.sync(doc)
         stored = Runner.stored_code(doc)
         changed_doc = doc.Name != self._doc_name
         if changed_doc:
@@ -396,11 +489,15 @@ class KIPanel(QtWidgets.QWidget):
     def open_chat(self):
         QtGui.QDesktopServices.openUrl(QtCore.QUrl(self.chat_url()))
 
+    def set_url(self, url):
+        _prefs().SetString("ChatURL", url)
+        self._log("info", "KI-Chat: " + url)
+
     def change_url(self):
         url, ok = QtWidgets.QInputDialog.getText(Gui.getMainWindow(), "KI-Chat", "Adresse des KI-Chats:",
                                                  text=self.chat_url())
         if ok and url.strip():
-            _prefs().SetString("ChatURL", url.strip())
+            self.set_url(url.strip())
 
     def show_template(self):
         dlg = getattr(self, "_template_dlg", None)
@@ -425,6 +522,12 @@ class KIPanel(QtWidgets.QWidget):
         if r and (r.errors or r.warnings):
             self._copy(KP.error_report(r.errors, r.warnings), "Fehlermeldung")
 
+    def editor_explain(self):
+        self.editor.request_explain()
+
+    def explain(self, snippet, first, last, focus):
+        self._copy(KP.explain_report(snippet, first, last, focus), "Frage „Erklär mir das“")
+
     def copy_state(self):
         size = self._result.size if self._result and self._result.ok else None
         self._copy(KP.code_report(self.editor.toPlainText(), size), "Aktueller Stand")
@@ -436,7 +539,8 @@ class KIPanel(QtWidgets.QWidget):
         code = KP.extract_code(text) or text
         if code.strip():
             self.load_code(code, "Zwischenablage")
-            self.run(source="Chat")
+            if not self._warn_flagged(code):
+                self.run(source="Chat")
 
     def open_file(self):
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
@@ -513,7 +617,8 @@ class VorlageDialog(QtWidgets.QDialog):
         head = QtWidgets.QHBoxLayout()
         lab = QtWidgets.QLabel("<b>%s</b>" % label)
         lab.setWordWrap(True)
-        count = QtWidgets.QLabel("%d Zeichen" % len(text))
+        limit = next((v for k, v in KP.GRENZEN.items() if label.startswith(k)), 0)
+        count = QtWidgets.QLabel("%d / %d Zeichen" % (len(text), limit) if limit else "%d Zeichen" % len(text))
         count.setForegroundRole(QtGui.QPalette.ColorRole.PlaceholderText)
         count.setStyleSheet("font-size:11px;")
         btn = QtWidgets.QPushButton("Kopieren")
