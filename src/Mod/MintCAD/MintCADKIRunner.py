@@ -96,7 +96,10 @@ def _summary(doc, names, res):
     shape = shapes[0] if len(shapes) == 1 else Part.makeCompound(shapes)
     if not shape.isValid():
         res.warnings.append((0, "Die Form ist geometrisch nicht sauber (isValid = False)."))
-    bb = shape.BoundBox
+    try:   # genau, ohne die Darstellungsdreiecke (BoundBox ist mit Oberfläche bei Kreisen etwas zu klein)
+        bb = shape.optimalBoundingBox(False, False)
+    except Exception:
+        bb = shape.BoundBox
     res.size = (bb.XLength, bb.YLength, bb.ZLength)
     res.info = "%d Körper, Volumen %.1f mm³, Maße %.1f × %.1f × %.1f mm" % (
         len(shapes), shape.Volume, bb.XLength, bb.YLength, bb.ZLength)

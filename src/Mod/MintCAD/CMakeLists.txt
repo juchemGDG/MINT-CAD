@@ -27,9 +27,15 @@ SOURCE_GROUP("" FILES ${MintCAD_SRCS})
 
 # Musterlösungen der Aufgabensammlung (KI-Assistent → Aufgaben)
 SET(MintCAD_Aufgaben
+    Aufgaben/aufgabe1_namensschild.py
+    Aufgaben/aufgabe2_untersetzer.py
     Aufgaben/aufgabe3_stiftehalter.py
+    Aufgaben/aufgabe4_handystaender.py
+    Aufgaben/aufgabe5_bohrerstaender.py
     Aufgaben/aufgabe6_winkel.py
     Aufgaben/aufgabe7_regalwinkel.py
+    Aufgaben/aufgabe8_box.py
+    Aufgaben/aufgabe9_waben.py
 )
 
 ADD_CUSTOM_TARGET(MintCAD ALL

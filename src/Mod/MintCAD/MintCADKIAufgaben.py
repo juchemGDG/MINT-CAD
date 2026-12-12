@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """MINT-CAD KI-Assistent: Aufgabensammlung mit Kontrollmaßen, Hilfen und Musterlösung.
 
-Aufgaben, Maße, Kontrollwerte und Hilfen stammen aus NIT-CAD (docs/anleitung/aufgaben.md,
-app/beispiele/aufgabe3_stiftehalter_freecad.py, aufgabe6_winkel_freecad.py,
-aufgabe7_regalwinkel_freecad.py) von Volker Rust,
-MIT-Lizenz. Die Musterlösungen sind für MINT-CAD neu geschrieben: Skizze + Part Design statt Part,
+Aufgaben 1–9, Maße, Kontrollwerte und Hilfen stammen aus NIT-CAD (docs/anleitung/aufgaben.md, app/beispiele/)
+von Volker Rust, MIT-Lizenz. Die Musterlösungen sind für MINT-CAD neu geschrieben (dort OpenSCAD, PythonSCAD
+oder FreeCAD-Part): Skizze + Part Design,
 damit die Lernenden jeden Schritt in der Zeitleiste sehen und weiterbearbeiten können.
 Die Skripte liegen im Unterordner Aufgaben/.
 """
@@ -18,6 +17,61 @@ from PySide6 import QtCore, QtWidgets
 ORDNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Aufgaben")
 
 AUFGABEN = [
+    {
+        "titel": "Namensschild",
+        "stufe": "🟢 Stufe 1 · Einstieg",
+        "datei": "aufgabe1_namensschild.py",
+        "dokument": "Namensschild",
+        "lernziel": "Skizze → Aufpolsterung → Tasche, Schrift als Skizze, Maße als Parameter.",
+        "auftrag": [
+            "ein Schild für die Zimmertür oder den Spind",
+            "Platte 80 × 25 × 3 mm",
+            "zwei Löcher Ø 4 mm zum Anschrauben, die Lochmitten 6 mm vom linken und rechten Rand, mittig in der Breite",
+            "dein Name in der Mitte, 10 mm hoch, 1 mm erhaben (er steht oben vor)",
+        ],
+        "kontrolle": "Maße 80 × 25 × 4 mm. Mit dem Messwerkzeug vom linken Rand des einen Lochs zum linken Rand des "
+                     "anderen: 68 mm.",
+        "hilfen": [
+            ("Das Gerüst",
+             "Rechteck skizzieren und 3 mm aufpolstern (Pad). Die zwei Kreise kommen in eine Skizze auf der "
+             "Oberseite; eine Tasche mit <code>Type = \"ThroughAll\"</code> schneidet sie ganz durch – so bleibt "
+             "keine hauchdünne Haut im Loch stehen."),
+            ("Die Schrift",
+             "In der Oberfläche: im Arbeitsbereich Draft den Befehl ShapeString (Text als Form) verwenden und die Form im Körper aufpolstern. Im Skript "
+             "zeichnet die Hilfsfunktion <code>schrift(skizze, name, 10, x, y)</code> den Umriss der Buchstaben in "
+             "eine Skizze auf der Oberseite; ein Pad mit <code>Length = erhaben</code> macht daraus einen Körper."),
+        ],
+        "chat": "Ich möchte in MINT-CAD ein Namensschild konstruieren: Platte 80 × 25 × 3 mm, zwei Löcher Ø 4 mm, "
+                "die Lochmitten 6 mm vom Rand, mein Name 10 mm hoch und 1 mm erhaben in der Mitte. Bitte alle Maße als "
+                "Parameter und erkläre mir kurz, was jeder Schritt macht.",
+        "weiter": "Ändere den Namen im Reiter Parameter: Passt er noch auf die Platte? Wie musst du "
+                  "<code>laenge</code> wählen, damit ein langer Name Platz hat?",
+    },
+    {
+        "titel": "Untersetzer",
+        "stufe": "🟢 Stufe 1 · Einstieg",
+        "datei": "aufgabe2_untersetzer.py",
+        "dokument": "Untersetzer",
+        "lernziel": "Kreis skizzieren und aufpolstern, eine Mulde als Tasche herausschneiden.",
+        "auftrag": [
+            "ein runder Untersetzer für Gläser; ein Rand hält Tropfen auf",
+            "Scheibe Ø 90 mm, 5 mm dick",
+            "oben eine Mulde, 2 mm tief, mit 5 mm breitem Rand (die Mulde hat also Ø 80 mm)",
+        ],
+        "kontrolle": "Maße 90 × 90 × 5 mm, Volumen etwa 21 700 mm³ (21,7 cm³).",
+        "hilfen": [
+            ("Wo beginnt die Mulde?",
+             "Die Mulde ist ein Kreis in einer Skizze auf der Oberseite (z = 5). Die Tasche schneidet von dort "
+             "<code>tiefe</code> = 2 mm nach unten. Ihr Radius ist <code>durchmesser / 2 - rand</code>."),
+            ("Ganz rund – oder eckig?",
+             "MINT-CAD rechnet mit echten Kreisen, nicht mit Vielecken. Erst beim Export als STL für den 3D-Drucker "
+             "wird der Kreis in Dreiecke zerlegt. Wie fein, stellst du beim Export ein."),
+        ],
+        "chat": "Ich brauche in MINT-CAD einen Untersetzer: Ø 90 mm, 5 mm dick, oben eine 2 mm tiefe Mulde mit 5 mm "
+                "Rand. Was ist der Unterschied zwischen einer Aufpolsterung (Pad) und einer Tasche (Pocket)?",
+        "weiter": "Erstelle im Arbeitsbereich TechDraw eine Zeichnung: In der Vorderansicht ist die Mulde "
+                  "gestrichelt, weil man sie von vorn nicht sieht. Wie viel cm³ Material sparst du durch die Mulde?",
+    },
     {
         "titel": "Stiftehalter",
         "stufe": "🟢 Stufe 1 · Einstieg",
@@ -50,6 +104,67 @@ AUFGABEN = [
         "weiter": "Doppelklick auf die Skizze „Bohrbild“ in der Zeitleiste: Dort siehst du die sechs Kreise. Ergänze "
                   "eine dritte Reihe: Wie groß darf <code>abstand</code> höchstens sein, damit vorn und hinten noch "
                   "2 mm Wand stehen bleiben?",
+    },
+    {
+        "titel": "Handyständer",
+        "stufe": "🟡 Stufe 2 · Fortgeschritten",
+        "datei": "aufgabe4_handystaender.py",
+        "dokument": "Handystaender",
+        "lernziel": "Profile in der Seitenansicht skizzieren, eine gekippte Lehne berechnen (Sinus, Kosinus), eine "
+                    "Bedingung mit <code>if</code>.",
+        "auftrag": [
+            "ein Ständer, in dem das Handy schräg steht; das Ladekabel geht unten durch",
+            "Bodenplatte 80 mm tief, 70 mm breit, 5 mm dick",
+            "vorn eine Lippe, 15 mm hoch, damit das Handy nicht wegrutscht",
+            "22 mm hinter der Vorderkante eine Lehne: 90 mm lang, 5 mm dick, um 65° gegen den Tisch geneigt",
+            "in der Mitte ein Kabelschlitz, 12 mm breit, durch Lippe und Boden bis zur Lehne; bei "
+            "<code>kabel = 0</code> gibt es keinen Schlitz",
+        ],
+        "kontrolle": "Maße 80 × 70 × 86,6 mm, Volumen etwa 60 700 mm³ (60,7 cm³).",
+        "hilfen": [
+            ("Die Lehne kippen",
+             "Die Lehne ist ein Rechteck 5 × 90 mm in der Seitenansicht, um 90° − 65° = 25° nach hinten gekippt. "
+             "Jede Ecke (u, v) des aufrechten Rechtecks landet bei x = 22 + u · cos 25° + v · sin 25° und "
+             "z = 5 − u · sin 25° + v · cos 25°. Die Hilfsfunktion <code>gekippt(u, v)</code> rechnet das aus."),
+            ("Schlitz nur, wenn gewünscht",
+             "<code>if kabel &gt; 0:</code> – nur dann entstehen Skizze und Tasche für den Schlitz. Die Skizze liegt "
+             "in Höhe der Lippe, die Tasche „ThroughAll“ schneidet durch Lippe und Boden."),
+        ],
+        "chat": "Ich möchte in MINT-CAD einen Handyständer bauen. Erkläre mir zuerst nur, wie ich ein Rechteck um "
+                "65° kippe und wie man die neuen Eckpunkte mit Sinus und Kosinus ausrechnet. Den Rest baue ich selbst.",
+        "weiter": "Miss die Öffnung zwischen Lippe und Lehne: Passt dein Handy mit Hülle? Teste Winkel von 55° bis 75° "
+                  "mit dem Schieberegler. Wie legst du das Teil am besten auf das Druckbett?",
+    },
+    {
+        "titel": "Bohrerständer",
+        "stufe": "🟡 Stufe 2 · Fortgeschritten",
+        "datei": "aufgabe5_bohrerstaender.py",
+        "dokument": "Bohrerstaender",
+        "lernziel": "Eine <code>for</code>-Schleife zeichnet viele ähnliche Kreise. Rechnen mit der Laufvariablen, "
+                    "Text aus Zahlen, Gravur als Tasche.",
+        "auftrag": [
+            "ein Block für acht Bohrer von 3 bis 10 mm; vor jedem Loch steht der Durchmesser",
+            "acht Bohrungen: Ø 3, 4, 5 … 10 mm, jede 0,3 mm größer (Spiel), 15 mm tief",
+            "Abstand der Lochmitten 15 mm, die erste und letzte Lochmitte 10 mm von der Stirnseite",
+            "Block 25 mm breit und 20 mm hoch; die Länge ergibt sich aus der Anzahl",
+            "vor jedem Loch die Zahl (3, 4, …), 4 mm hoch und 0,6 mm tief eingraviert",
+        ],
+        "kontrolle": "Maße 125 × 25 × 20 mm, Volumen etwa 57 600 mm³ (57,6 cm³). Stell <code>anzahl</code> auf 5: "
+                     "Der Block wird 80 mm lang.",
+        "hilfen": [
+            ("Die Schleife",
+             "<code>for i in range(int(anzahl)):</code><br><code>d = kleinster + i * schritt</code> (3, 4, 5, …)<br>"
+             "<code>x = rand + i * abstand</code> (10, 25, 40, …)<br>Jeder Durchlauf fügt der Skizze „Bohrbild“ einen "
+             "Kreis mit dem Radius <code>(d + spiel) / 2</code> hinzu."),
+            ("Die Länge des Blocks",
+             "Zwischen der ersten und letzten Lochmitte liegen <code>anzahl - 1</code> Abstände. Dazu kommt vorn und "
+             "hinten der Rand: <code>laenge = (anzahl - 1) * abstand + 2 * rand</code>."),
+        ],
+        "chat": "Ich baue in MINT-CAD einen Bohrerständer mit einer for-Schleife. Wie schreibe ich die Zahl d als Text "
+                "vor jedes Loch, und wie wird er 0,6 mm tief in die Oberseite graviert?",
+        "weiter": "Druck zuerst ein Teststück mit nur drei Löchern (<code>anzahl = 3</code>). Passen die Bohrer? Dann "
+                  "<code>spiel</code> anpassen. In einer TechDraw-Zeichnung kannst du die gleichen Abstände als "
+                  "Teilung bemaßen: „7× 15 (= 105)“.",
     },
     {
         "titel": "Winkel mit Fase und Bohrungen",
@@ -125,6 +240,68 @@ AUFGABEN = [
                   "<code>rundung = 0</code>. Was bringt mehr? Wie viel Material kostet die Rippe (Volumen)? "
                   "Tipp: Nach dem Ändern eines Reglers findet der Reiter FEM die gewählten Flächen selbst wieder.",
     },
+    {
+        "titel": "Box mit Deckel",
+        "stufe": "🔴 Stufe 3 · Oberstufe",
+        "datei": "aufgabe8_box.py",
+        "dokument": "Box",
+        "lernziel": "Eine eigene Funktion mit Parametern schreiben und zweimal verwenden. Passungen: Wie viel Luft "
+                    "braucht ein Deckel?",
+        "auftrag": [
+            "eine Box mit Stülpdeckel; beide Teile liegen nebeneinander, so wie sie gedruckt werden",
+            "Innenmaß der Box 60 × 40 × 25 mm, Wand und Boden 2 mm",
+            "schreibe eine Funktion <code>schale(name, l, b, h, w)</code> für eine oben offene Schale mit Innenmaß "
+            "l × b × h und Wandstärke w",
+            "die Box ist eine Schale; der Deckel ist auch eine Schale, 8 mm hoch, innen so groß wie die Box außen plus "
+            "0,3 mm Spiel an jeder Seite",
+            "der Deckel liegt 10 mm neben der Box",
+        ],
+        "kontrolle": "Maße 142,6 × 48,6 × 27 mm, Volumen etwa 26 300 mm³ (26,3 cm³), 2 Körper. Im Modellbaum steht "
+                     "„Box (außen 64,0 × 44,0 mm)“ und „Deckel (innen 64,6 × 44,6 mm)“.",
+        "hilfen": [
+            ("Die Schale",
+             "Jede Schale ist ein eigener Körper: Außenrechteck skizzieren und <code>h + w</code> hoch aufpolstern, "
+             "dann ein Innenrechteck (um w nach innen versetzt) oben skizzieren und als Tasche <code>h</code> tief "
+             "herausschneiden – unten bleibt der Boden w stehen."),
+            ("Das Innenmaß des Deckels",
+             "Die Box ist außen <code>l + 2 * w</code> lang. Der Deckel soll innen noch 2 × Spiel größer sein: "
+             "<code>schale(\"Deckel\", l + 2 * w + 2 * spiel, b + 2 * w + 2 * spiel, rand_h, w, x0=…)</code>. "
+             "Gedreht wird er nicht; auf dem Druckbett liegt er mit der offenen Seite nach oben."),
+        ],
+        "chat": "Ich konstruiere in MINT-CAD eine Box mit Deckel. Wie viel Spiel braucht ein Stülpdeckel beim "
+                "3D-Druck, damit er weder klemmt noch wackelt? Erkläre, was eine Passung ist.",
+        "weiter": "Druck zwei Deckel mit 0,2 und 0,4 mm Spiel. Welcher passt besser? Erweitere die Funktion um einen "
+                  "Parameter <code>fach</code>, der eine Trennwand in die Box setzt.",
+    },
+    {
+        "titel": "Wabenuntersetzer",
+        "stufe": "🔴 Stufe 3 · Oberstufe",
+        "datei": "aufgabe9_waben.py",
+        "dokument": "Wabenuntersetzer",
+        "lernziel": "Zwei verschachtelte Schleifen, eine Bedingung, Geometrie des Sechsecks (√3).",
+        "auftrag": [
+            "ein runder Untersetzer mit sechseckigen Löchern, wie Bienenwaben",
+            "Scheibe Ø 100 mm, 4 mm dick; am Rand 6 mm volles Material",
+            "Waben mit 10 mm Schlüsselweite (von Seite zu Seite), 2 mm Steg dazwischen",
+            "Reihen im Abstand (10 + 2) · √3 / 2 mm, jede zweite Reihe um eine halbe Wabe versetzt",
+            "nur Waben, die ganz in den Kreis passen; die Anzahl steht im Modellbaum",
+        ],
+        "kontrolle": "Maße 100 × 100 × 4 mm, Volumen etwa 18 600 mm³ (18,6 cm³). Im Modellbaum heißt die Tasche "
+                     "„37 Waben“.",
+        "hilfen": [
+            ("Ein Sechseck",
+             "Der Radius bis zur Ecke ist <code>r_ecke = wabe / math.sqrt(3)</code>. Die sechs Ecken liegen bei "
+             "30°, 90°, 150° … (eine Spitze nach oben): x = r · cos(w), y = r · sin(w). So liegen die Waben einer "
+             "Reihe Seite an Seite, und die nächste Reihe greift versetzt in die Lücken."),
+            ("Passt die Wabe in den Kreis?",
+             "Die Wabenmitte darf höchstens <code>grenze = durchmesser / 2 - rand - r_ecke</code> von der Mitte "
+             "entfernt sein. <code>math.hypot(x, y)</code> rechnet den Abstand aus (Satz des Pythagoras)."),
+        ],
+        "chat": "Ich setze in MINT-CAD Sechsecke in versetzten Reihen. Warum ist der Reihenabstand (Wabe + Steg) · √3 / 2? "
+                "Zeig es mir mit einer Skizze aus Text.",
+        "weiter": "Eine volle Scheibe hätte π · 50² · 4 mm³ ≈ 31,4 cm³. Wie viel Prozent Material sparen die Waben? "
+                  "Doppelklick auf die Skizze „Wabenmuster“ zeigt alle Sechsecke.",
+    },
 ]
 
 
@@ -142,7 +319,7 @@ class AufgabenDialog(QtWidgets.QDialog):
         self.offen = set()
         self.setWindowTitle("MINT-CAD – Aufgaben")
         self.setWindowFlag(QtCore.Qt.WindowType.Tool, True)
-        self.resize(820, 640)
+        self.resize(880, 680)
 
         lay = QtWidgets.QHBoxLayout(self)
         self.liste = QtWidgets.QListWidget()
