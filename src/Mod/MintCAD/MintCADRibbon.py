@@ -105,6 +105,17 @@ LABELS = {
     "TechDraw_ExportPageDXF": "DXF",
 }
 
+# Befehle, die das Menüband nicht zeigt. Grundkörper (Quader, Zylinder … ohne Skizze) sind ausgeblendet: Im
+# Unterricht entsteht jede Form aus Skizze + Pad, Tasche, Drehen oder Bohrung. Einblenden: MintCAD/Grundkoerper=true
+HIDDEN = ("PartDesign_CompPrimitiveAdditive", "PartDesign_CompPrimitiveSubtractive")
+
+
+def _hidden(action):
+    if FreeCAD.ParamGet("User parameter:BaseApp/Preferences/MintCAD").GetBool("Grundkoerper", False):
+        return False
+    return str(action.data() or "") in HIDDEN
+
+
 LARGE_ICON = 36
 SMALL_ICON = 28
 COMPACT_ICON = 36  # Gruppen mit nur einer Zeile von Icons (z. B. Ansicht) wie die großen Schaltflächen
@@ -207,7 +218,7 @@ class _Group(QtWidgets.QWidget):
         lay.setSpacing(0)
         items = []
         for a in toolbar.actions():
-            if a.isSeparator() or not a.isVisible():
+            if a.isSeparator() or not a.isVisible() or _hidden(a):
                 continue
             w = toolbar.widgetForAction(a)
             if w is not None and not isinstance(w, QtWidgets.QToolButton):
