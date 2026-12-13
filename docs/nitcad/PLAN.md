@@ -35,6 +35,15 @@ Erste Zielplattform: macOS (arm64). Später: Windows, Linux.
    - MintCADParams.py: Parameter-Dialog (Tabellenblatt "Parameter" + alle Skizzenmaße/Feature-Längen, Formeln mit =)
    Bewusst nicht: direktes Ziehen (Pad hat es schon), Kern-Fehlertoleranz (topologisches Benennungsproblem, C++/OCC)
 9. Test mit Schülern, Upstream-Pflege
+10. KI-Assistent: Skizze → Feature und Tutor-Modus (Grundlage: Arbeitsblatt „Konstruieren mit MINT-CAD“, OECD Digital Education Outlook 2026)  <- umgesetzt, Test mit Schülern offen
+   - MintCADBau.py: Bausteine für Skripte. Skizzen an Basisebenen (XY/XZ/YZ) des Körpers gebunden und vollständig bestimmt
+     (grün); Pad, Tasche, Drehen, Nut, Bohrung (PartDesign::Hole, auch Gewinde/Senkung), Rundung/Fase über Kantenpunkte,
+     Spiegeln, Muster, Kreismuster. Start-Anweisung „Grundkörper, Part“ entfernt; alle 9 Musterlösungen umgestellt.
+   - MintCADKITutor.py + MintCADKIPruefen.py: Modus „Tutor“ (Standard): Konstruktionsplan (im Dokument gespeichert),
+     Konstruktions-Check nach den fünf Grundregeln ohne KI, Hinweise in drei Stufen (nur mit eigenem Lösungsversuch),
+     Modellbericht der Zeitleiste für den Chat, Reflexion. Die KI gibt im Tutor-Modus keinen Code.
+   - Einstellungen (MintCAD/KI): Modus = Tutor|Skript, SkriptErlaubt (false = nur Tutor), Musterloesungen (false = Knopf aus).
+   - Menüband: „Grundkörper +/−“ ausgeblendet (MintCAD/Grundkoerper=true blendet sie ein).
 
 ## Commit-Konventionen
 `docs:`, `build:`, `feat:`, `style:`, `chore:` – ein Thema pro Commit, Start jeweils geprüft.
