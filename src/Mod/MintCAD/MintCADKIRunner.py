@@ -89,7 +89,7 @@ def _summary(doc, names, res):
     if bodies:
         finals = bodies + [o for o in finals if o not in bodies and not any(o in b.Group for b in bodies)]
     if not finals:
-        res.warnings.append((0, "Kein Volumenkörper erzeugt. Für Part-Formen am Ende Part.show(ergebnis) aufrufen."))
+        res.warnings.append((0, "Kein Volumenkörper erzeugt. Fehlt das Pad? Eine Skizze allein ist noch kein Körper."))
         return
     shapes = [o.Shape for o in finals]
     import Part

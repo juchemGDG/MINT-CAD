@@ -12,6 +12,7 @@ SET(MintCAD_SRCS
     MintCADRadial.py
     MintCADParams.py
     MintCADFem.py
+    MintCADBau.py
     MintCADKI.py
     MintCADKIAufgaben.py
     MintCADKIFem.py

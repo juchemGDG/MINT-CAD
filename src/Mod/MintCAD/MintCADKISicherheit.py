@@ -43,8 +43,8 @@ REGELN = [
 ]
 _COMPILED = [(re.compile(p), msg) for p, msg in REGELN]
 # harmlose Ausnahmen
-_OK = re.compile(r"^\s*(import\s+(FreeCAD|Part|Mesh|MeshPart|math|random|Draft|Sketcher|PartDesign)\b"
-                 r"(\s+as\s+\w+)?\s*$|from\s+(FreeCAD|math)\s+import\b)")
+_OK = re.compile(r"^\s*(import\s+(FreeCAD|Part|Mesh|MeshPart|math|random|Draft|Sketcher|PartDesign|MintCADBau)\b"
+                 r"(\s+as\s+\w+)?\s*$|from\s+(FreeCAD|math|MintCADBau)\s+import\b)")
 
 
 def _strip_comment(line):
