@@ -6,7 +6,7 @@ Release-Tag auf GitHub: mintcad-<Version>, z. B. mintcad-1.1.4.1. Die Paketskrip
 lesen REVISION aus dieser Datei und hängen sie an die Versionsnummer in den Dateinamen an.
 """
 
-REVISION = 1
+REVISION = 2
 
 
 def version():
