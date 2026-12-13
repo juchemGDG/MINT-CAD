@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """MINT-CAD: KI-Assistent als Bereich am rechten Rand.
 
-Arbeitsweise wie in der CAD-Werkbank, aber direkt in MINT-CAD:
+Zwei Modi (Chat → Modus; Lehrkräfte können den Skript-Modus sperren):
+  Tutor (Standard): Die Lernenden konstruieren selbst in der Oberfläche. Reiter „Tutor“: Plan, Konstruktions-Check
+         ohne KI, Hinweise in drei Stufen, Reflexion (MintCADKITutor.py). Die KI gibt keine Lösungen.
+  Skript: Die KI schreibt ein Skript aus Skizzen und Features (Bausteine in MintCADBau.py):
   1. Chat → „Start-Anweisung kopieren“, im KI-Chat (Browser) einfügen und absenden.
   2. Bauteil im Chat beschreiben.
   3. Den Code im Chat kopieren. Mit „Auto-Übernahme“ erscheint er sofort hier und wird berechnet:
@@ -26,6 +29,7 @@ import MintCADKIRunner as Runner
 import MintCADKISicherheit as Sicherheit
 from MintCADKIFem import FemPanel
 from MintCADKIParams import ParamPanel, parse_params
+from MintCADKITutor import TutorPanel
 
 PREFS = "User parameter:BaseApp/Preferences/MintCAD/KI"
 DEFAULT_CHAT_URL = "https://app.ais-chat.schule"
@@ -35,6 +39,16 @@ SYMBOLS = {"error": "✖", "warn": "⚠", "ok": "✔", "info": "ℹ"}
 
 def _prefs():
     return FreeCAD.ParamGet(PREFS)
+
+
+def skript_erlaubt():
+    return _prefs().GetBool("SkriptErlaubt", True)
+
+
+def modus():
+    """„Tutor“ (Standard) oder „Skript“."""
+    m = _prefs().GetString("Modus", "Tutor")
+    return "Skript" if m == "Skript" and skript_erlaubt() else "Tutor"
 
 
 # ------------------------------------------------------------------ Code-Editor
@@ -53,7 +67,7 @@ class _Highlighter(QtGui.QSyntaxHighlighter):
         kw = r"\b(" + "|".join(keyword.kwlist) + r")\b"
         self.rules = [
             (QtCore.QRegularExpression(kw), fmt("#7c3aed", bold=True)),
-            (QtCore.QRegularExpression(r"\b(App|FreeCAD|Part|Sketcher|PartDesign|Vector)\b"), fmt("#0891b2")),
+            (QtCore.QRegularExpression(r"\b(App|FreeCAD|Part|Sketcher|PartDesign|Vector|cad)\b"), fmt("#0891b2")),
             (QtCore.QRegularExpression(r"\b\d+(\.\d+)?\b"), fmt("#ea580c")),
             (QtCore.QRegularExpression(r"\"[^\"\n]*\"|'[^'\n]*'"), fmt("#16a34a")),
             (QtCore.QRegularExpression(r"#[^\n]*"), fmt("#64748b", italic=True)),
@@ -170,9 +184,7 @@ class KIPanel(QtWidgets.QWidget):
         self._poll.timeout.connect(self._tick)
         self._poll.start()
 
-        self._log("info", "1. Chat → Start-Anweisung kopieren und im KI-Chat absenden.")
-        self._log("info", "2. Bauteil im Chat beschreiben.")
-        self._log("info", "3. Code im Chat kopieren – er erscheint hier und wird berechnet.")
+        self._apply_mode()
 
     # ---------- Aufbau
     def _build(self):
@@ -186,31 +198,12 @@ class KIPanel(QtWidgets.QWidget):
         chat.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
         chat.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextOnly)
         m = QtWidgets.QMenu(chat)
-        m.addAction("KI-Chat im Browser öffnen", self.open_chat)
-        m.addSeparator()
-        m.addAction("Start-Anweisung kopieren (Skizze + Part Design)",
-                    lambda: self._copy(KP.START_PARTDESIGN, "Start-Anweisung"))
-        m.addAction("Start-Anweisung kopieren (Grundkörper, Part)",
-                    lambda: self._copy(KP.START_PART, "Start-Anweisung"))
-        m.addSeparator()
-        m.addAction("Aktuellen Stand kopieren", self.copy_state)
-        self.act_error = m.addAction("Fehler kopieren", self.copy_error)
-        m.addAction("Erklär mir das: markierte Zeilen erklären lassen", self.editor_explain)
-        self.act_fem = m.addAction("FEM-Ergebnis kopieren", lambda: self.fem.copy_report())
-        m.addSeparator()
-        m.addAction("Für Lehrkräfte: Dialogpartner-Vorlage …", self.show_template)
-        um = m.addMenu("KI-Chat-Adresse")
-        for name, url, tip in KP.CHAT_PRESETS:
-            a = um.addAction(name, lambda u=url: self.set_url(u))
-            a.setToolTip(tip)
-        um.addSeparator()
-        um.addAction("Eigene Adresse …", self.change_url)
-        um.setToolTipsVisible(True)
-        m.aboutToShow.connect(self._update_buttons)
+        m.setToolTipsVisible(True)
+        m.aboutToShow.connect(lambda: self._fill_chat_menu(m))
         chat.setMenu(m)
         top.addWidget(chat)
 
-        files = QtWidgets.QToolButton()
+        files = self.files = QtWidgets.QToolButton()
         files.setText("Datei")
         files.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
         fm = QtWidgets.QMenu(files)
@@ -229,6 +222,14 @@ class KIPanel(QtWidgets.QWidget):
         top.addWidget(tasks)
         top.addStretch(1)
 
+        self.mode_box = QtWidgets.QComboBox()
+        self.mode_box.addItems(["Tutor", "Skript"])
+        self.mode_box.setToolTip("Tutor: Du konstruierst selbst, die KI gibt Hinweise.\n"
+                                 "Skript: Die KI schreibt ein Skript aus Skizzen und Features.")
+        self.mode_box.setCurrentText(modus())
+        self.mode_box.currentTextChanged.connect(self.set_mode)
+        top.addWidget(self.mode_box)
+
         self.auto = QtWidgets.QCheckBox("Auto-Übernahme")
         self.auto.setToolTip("Kopierten Code aus dem Chat sofort übernehmen und berechnen")
         self.auto.setChecked(_prefs().GetBool("AutoUebernahme", True))
@@ -244,10 +245,7 @@ class KIPanel(QtWidgets.QWidget):
         self.editor.textChanged.connect(self._on_text)
         self.editor.explain.connect(self.explain)
         self.fem = FemPanel(self._copy)
-        self.tabs.addTab(self.params, "Parameter")
-        self.tabs.addTab(self.editor, "Code")
-        self.tabs.addTab(self.fem, "FEM")
-        self.tabs.setTabToolTip(2, "Festigkeit berechnen: Einspannung und Kraft wählen, Werkstoff, Ergebnis in Farbe")
+        self.tutor = TutorPanel(self._copy)
         lay.addWidget(self.tabs, 1)
 
         row = QtWidgets.QHBoxLayout()
@@ -275,9 +273,97 @@ class KIPanel(QtWidgets.QWidget):
         self._update_buttons()
 
     def _tab_changed(self, _i):
-        ki = self.tabs.currentWidget() is not self.fem
-        for w in (self.btn_run, self.btn_err, self.log):
-            w.setVisible(ki)
+        cur = self.tabs.currentWidget()
+        skript = cur in (self.params, self.editor)
+        self.btn_run.setVisible(skript)
+        self.btn_err.setVisible(skript)
+        self.log.setVisible(cur is not self.fem)
+
+    # ---------- Modus
+    def set_mode(self, m):
+        if m == "Skript" and not skript_erlaubt():
+            self._log("warn", "Der Skript-Modus ist von der Lehrkraft gesperrt.")
+            m = "Tutor"
+        _prefs().SetString("Modus", m)
+        self._apply_mode()
+
+    def _apply_mode(self):
+        m = modus()
+        self.mode_box.blockSignals(True)
+        self.mode_box.setCurrentText(m)
+        self.mode_box.setVisible(skript_erlaubt())
+        self.mode_box.blockSignals(False)
+        tutor = m == "Tutor"
+        self.tabs.blockSignals(True)
+        while self.tabs.count():
+            self.tabs.removeTab(0)
+        if tutor:
+            self.tabs.addTab(self.tutor, "Tutor")
+            self.tabs.setTabToolTip(0, "Plan, Konstruktions-Check und Hinweise in drei Stufen")
+        else:
+            self.tabs.addTab(self.params, "Parameter")
+            self.tabs.addTab(self.editor, "Code")
+        i = self.tabs.addTab(self.fem, "FEM")
+        self.tabs.setTabToolTip(i, "Festigkeit berechnen: Einspannung und Kraft wählen, Werkstoff, Ergebnis in Farbe")
+        self.tabs.blockSignals(False)
+        self.tabs.setCurrentIndex(0)
+        self._tab_changed(0)
+        self.auto.setVisible(not tutor)
+        self.files.setVisible(not tutor)
+        self.log.setMaximumHeight(70 if tutor else 130)
+        self.log.clear()
+        if tutor:
+            self._log("info", "Modus Tutor: Chat → Start-Anweisung (Tutor) kopieren und im KI-Chat absenden.")
+            self._log("info", "Dann: ① Plan schreiben, ② selbst prüfen, ③ bei Bedarf Hinweise holen.")
+        else:
+            self._log("info", "1. Chat → Start-Anweisung (Skript) kopieren und im KI-Chat absenden.")
+            self._log("info", "2. Bauteil im Chat beschreiben.")
+            self._log("info", "3. Code im Chat kopieren – er erscheint hier und wird berechnet.")
+
+    def _fill_chat_menu(self, m):
+        m.clear()
+        m.addAction("KI-Chat im Browser öffnen", self.open_chat)
+        m.addSeparator()
+        if modus() == "Tutor":
+            m.addAction("Start-Anweisung kopieren (Tutor)", lambda: self._copy(KP.START_TUTOR, "Start-Anweisung"))
+            m.addSeparator()
+            m.addAction("Plan an Tutor schicken", self.tutor.send_plan)
+            m.addAction("Modellstand an Tutor schicken", self.tutor.send_model)
+            m.addAction("Fertig – Reflexionsfragen holen", self.tutor.send_done)
+            self.act_error = None
+        else:
+            m.addAction("Start-Anweisung kopieren (Skript: Skizzen und Features)",
+                        lambda: self._copy(KP.START_PARTDESIGN, "Start-Anweisung"))
+            m.addSeparator()
+            m.addAction("Aktuellen Stand kopieren", self.copy_state)
+            self.act_error = m.addAction("Fehler kopieren", self.copy_error)
+            m.addAction("Erklär mir das: markierte Zeilen erklären lassen", self.editor_explain)
+        self.act_fem = m.addAction("FEM-Ergebnis kopieren", lambda: self.fem.copy_report())
+        m.addSeparator()
+        lm = m.addMenu("Für Lehrkräfte")
+        lm.setToolTipsVisible(True)
+        for vorlage in KP.VORLAGEN:
+            lm.addAction("Dialogpartner-Vorlage: %s …" % vorlage["titel"].split(" – ")[0],
+                         lambda v=vorlage: self.show_template(v))
+        lm.addSeparator()
+        a = lm.addAction("Skript-Modus erlauben")
+        a.setCheckable(True)
+        a.setChecked(skript_erlaubt())
+        a.setToolTip("Aus: Nur der Tutor-Modus ist verfügbar (KI gibt keine Lösungen). Fest einstellen über die "
+                     "Einstellung MintCAD/KI/SkriptErlaubt.")
+        a.toggled.connect(self._allow_script)
+        um = lm.addMenu("KI-Chat-Adresse")
+        for name, url, tip in KP.CHAT_PRESETS:
+            act = um.addAction(name, lambda u=url: self.set_url(u))
+            act.setToolTip(tip)
+        um.addSeparator()
+        um.addAction("Eigene Adresse …", self.change_url)
+        um.setToolTipsVisible(True)
+        self._update_buttons()
+
+    def _allow_script(self, on):
+        _prefs().SetBool("SkriptErlaubt", bool(on))
+        self._apply_mode()
 
     # ---------- Meldungen
     def _log(self, kind, text, line=0, clear=False):
@@ -296,7 +382,7 @@ class KIPanel(QtWidgets.QWidget):
 
     def _goto(self, item):
         line = item.data(QtCore.Qt.ItemDataRole.UserRole)
-        if line:
+        if line and self.tabs.indexOf(self.editor) >= 0:
             self.tabs.setCurrentWidget(self.editor)
             self.editor.mark_line(line)
             self.editor.setFocus()
@@ -305,15 +391,18 @@ class KIPanel(QtWidgets.QWidget):
         r = self._result
         has_problem = bool(r and (r.errors or r.warnings))
         self.btn_err.setEnabled(has_problem)
-        self.act_error.setEnabled(has_problem)
-        self.act_fem.setEnabled(bool(getattr(self, "fem", None) and self.fem.summary))
+        if getattr(self, "act_error", None) is not None:
+            self.act_error.setEnabled(has_problem)
+        if getattr(self, "act_fem", None) is not None:
+            self.act_fem.setEnabled(bool(getattr(self, "fem", None) and self.fem.summary))
 
     # ---------- Code laden und ändern
     def load_code(self, code, source):
         self.editor.replace_all(code)
         self.params.update_from_code(code)
         self.editor.mark_line(0)
-        self.tabs.setCurrentWidget(self.params if self.params.params else self.editor)
+        if modus() == "Skript":
+            self.tabs.setCurrentWidget(self.params if self.params.params else self.editor)
         self._log("info", "Code übernommen (%s)." % source, clear=True)
 
     def _on_text(self):
@@ -406,7 +495,8 @@ class KIPanel(QtWidgets.QWidget):
             self._log("warn", m, n)
         self._log("info", "Erst die markierten Zeilen ansehen, dann ▶ Berechnen – oder im Chat um ein Skript "
                           "ohne diese Befehle bitten.")
-        self.tabs.setCurrentWidget(self.editor)
+        if self.tabs.indexOf(self.editor) >= 0:
+            self.tabs.setCurrentWidget(self.editor)
         self.editor.mark_line(found[0][0])
         return True
 
@@ -422,7 +512,7 @@ class KIPanel(QtWidgets.QWidget):
         else:
             self._log("info", "Das vorige Modell bleibt erhalten. „Fehler kopieren“ und im Chat einfügen.")
             line = next((ln for ln, _ in res.errors if ln), 0)
-            if line and source != "Regler":
+            if line and source != "Regler" and self.tabs.indexOf(self.editor) >= 0:
                 self.tabs.setCurrentWidget(self.editor)
                 self.editor.mark_line(line)
 
@@ -448,7 +538,7 @@ class KIPanel(QtWidgets.QWidget):
         if not self.isVisible():
             return
         self._sync_document()
-        if self.auto.isChecked():
+        if self.auto.isChecked() and modus() == "Skript":
             self._check_clipboard()
 
     def _check_clipboard(self):
@@ -474,6 +564,7 @@ class KIPanel(QtWidgets.QWidget):
         if doc is None:
             return
         self.fem.sync(doc)
+        self.tutor.sync(doc)
         stored = Runner.stored_code(doc)
         changed_doc = doc.Name != self._doc_name
         if changed_doc:
@@ -505,10 +596,12 @@ class KIPanel(QtWidgets.QWidget):
         if ok and url.strip():
             self.set_url(url.strip())
 
-    def show_template(self):
-        dlg = getattr(self, "_template_dlg", None)
+    def show_template(self, vorlage=None):
+        vorlage = vorlage or KP.VORLAGEN[0]
+        dialoge = self.__dict__.setdefault("_template_dlgs", {})
+        dlg = dialoge.get(vorlage["titel"])
         if dlg is None:
-            dlg = self._template_dlg = VorlageDialog(KP.VORLAGE_MINTCAD, self._copy_silent, Gui.getMainWindow())
+            dlg = dialoge[vorlage["titel"]] = VorlageDialog(vorlage, self._copy_silent, Gui.getMainWindow())
         dlg.show()
         dlg.raise_()
         dlg.activateWindow()
@@ -660,7 +753,8 @@ class VorlageDialog(QtWidgets.QDialog):
         QtCore.QTimer.singleShot(1200, lambda: (btn.setText(old), btn.setEnabled(True)))
 
     def _save(self):
-        start = os.path.join(os.path.expanduser("~"), "Documents", "AIS-Dialogpartner_MINT-CAD.txt")
+        start = os.path.join(os.path.expanduser("~"), "Documents", "AIS-Dialogpartner_MINT-CAD_%s.txt"
+                             % self.vorlage["titel"].split(" – ")[0].replace(" ", "_"))
         path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Vorlage speichern", start, "Textdatei (*.txt)")
         if path:
             with open(path, "w", encoding="utf-8") as fh:

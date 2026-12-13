@@ -14,6 +14,8 @@ import FreeCAD
 import FreeCADGui as Gui
 from PySide6 import QtCore, QtWidgets
 
+import MintCADKIPrompts as KP
+
 ORDNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Aufgaben")
 
 AUFGABEN = [
@@ -33,13 +35,13 @@ AUFGABEN = [
                      "anderen: 68 mm.",
         "hilfen": [
             ("Das Gerüst",
-             "Rechteck skizzieren und 3 mm aufpolstern (Pad). Die zwei Kreise kommen in eine Skizze auf der "
-             "Oberseite; eine Tasche mit <code>Type = \"ThroughAll\"</code> schneidet sie ganz durch – so bleibt "
-             "keine hauchdünne Haut im Loch stehen."),
+             "Die Platte ist symmetrisch: Rechteck mittig um den Ursprung skizzieren und 3 mm aufpolstern (Pad). "
+             "Die zwei Lochmitten liegen auf der Oberseite bei x = ±(80/2 − 6) = ±34. Eine <b>Bohrung</b> "
+             "„durch alles“ schneidet sie ganz durch – so bleibt keine hauchdünne Haut im Loch stehen."),
             ("Die Schrift",
              "In der Oberfläche: im Arbeitsbereich Draft den Befehl ShapeString (Text als Form) verwenden und die Form im Körper aufpolstern. Im Skript "
-             "zeichnet die Hilfsfunktion <code>schrift(skizze, name, 10, x, y)</code> den Umriss der Buchstaben in "
-             "eine Skizze auf der Oberseite; ein Pad mit <code>Length = erhaben</code> macht daraus einen Körper."),
+             "zeichnet <code>cad.schrift(skizze, name, 10, x, y)</code> den Umriss der Buchstaben in "
+             "eine Skizze auf der Oberseite; ein Pad mit der Länge <code>erhaben</code> macht daraus einen Körper."),
         ],
         "chat": "Ich möchte in MINT-CAD ein Namensschild konstruieren: Platte 80 × 25 × 3 mm, zwei Löcher Ø 4 mm, "
                 "die Lochmitten 6 mm vom Rand, mein Name 10 mm hoch und 1 mm erhaben in der Mitte. Bitte alle Maße als "
@@ -61,8 +63,9 @@ AUFGABEN = [
         "kontrolle": "Maße 90 × 90 × 5 mm, Volumen etwa 21 700 mm³ (21,7 cm³).",
         "hilfen": [
             ("Wo beginnt die Mulde?",
-             "Die Mulde ist ein Kreis in einer Skizze auf der Oberseite (z = 5). Die Tasche schneidet von dort "
-             "<code>tiefe</code> = 2 mm nach unten. Ihr Radius ist <code>durchmesser / 2 - rand</code>."),
+             "Die Mulde ist ein Kreis in einer Skizze auf der Oberseite (XY-Ebene, Abstand 5 mm). Die Tasche "
+             "schneidet von dort <code>tiefe</code> = 2 mm nach unten. Ihr Durchmesser ist "
+             "<code>durchmesser - 2 * rand</code>."),
             ("Ganz rund – oder eckig?",
              "MINT-CAD rechnet mit echten Kreisen, nicht mit Vielecken. Erst beim Export als STL für den 3D-Drucker "
              "wird der Kreis in Dreiecke zerlegt. Wie fein, stellst du beim Export ein."),
@@ -87,18 +90,17 @@ AUFGABEN = [
                      "im KI-Assistenten. Mit dem Messwerkzeug von einem Lochrand zum gleichen Rand des Nachbarlochs: "
                      "18 mm.",
         "hilfen": [
-            ("Radius, nicht Durchmesser",
-             "Part.Circle(Mitte, Normale, radius) will den <b>Radius</b>, also <code>loch / 2</code>. "
-             "Die Kreise kommen in eine Skizze auf der Oberseite: <code>skizze(\"Bohrbild\", hoehe)</code>."),
+            ("Wo liegt der Ursprung?",
+             "Der Klotz ist symmetrisch: Leg den Ursprung in die Mitte des Grundrisses (Rechteck mittig, "
+             "Randbedingung „symmetrisch“ zum Ursprung). Dann ist auch die Mitte der Oberseite bei x = 0, y = 0."),
             ("Wo liegen die Lochmitten?",
-             "Die Mitte der Oberseite liegt bei x = 30, y = 20. Die drei Löcher einer Reihe liegen bei "
-             "x = 30 − 18, 30 und 30 + 18. Die zwei Reihen liegen 9 mm vor und hinter der Mitte: y = 20 − 9 und "
-             "20 + 9."),
-            ("Wie tief schneidet die Tasche?",
-             "Eine Tasche (PartDesign::Pocket) schneidet von der Skizze aus nach unten. Mit "
-             "<code>Length = tiefe</code> ist die Bohrung genau 40 mm tief; der Boden liegt bei z = 50 − 40 = 10."),
+             "Die drei Löcher einer Reihe liegen bei x = −18, 0 und 18. Die zwei Reihen liegen 9 mm vor und hinter "
+             "der Mitte: y = −9 und 9. Die Punkte kommen in eine Skizze auf der Oberseite (Abstand 50 mm)."),
+            ("Bohrung statt Tasche",
+             "Für runde Löcher gibt es das Werkzeug <b>Bohrung</b>: Es setzt an jedem Kreismittelpunkt ein Loch mit "
+             "Durchmesser und Tiefe. Mit Tiefe 40 mm liegt der Boden bei z = 50 − 40 = 10."),
         ],
-        "chat": "Schreib mir ein MINT-CAD-Skript (Skizze + Part Design) für einen Stiftehalter: Klotz 60 × 40 × 50 mm, "
+        "chat": "Schreib mir ein MINT-CAD-Skript (Skizze + Bohrung) für einen Stiftehalter: Klotz 60 × 40 × 50 mm, "
                 "sechs Bohrungen Ø 10 mm und 40 mm tief von oben, 2 Reihen zu 3, Abstand 18 mm, mittig. Rechne die "
                 "Positionen bitte aus den Parametern aus, nicht mit festen Zahlen.",
         "weiter": "Doppelklick auf die Skizze „Bohrbild“ in der Zeitleiste: Dort siehst du die sechs Kreise. Ergänze "
@@ -128,7 +130,7 @@ AUFGABEN = [
              "z = 5 − u · sin 25° + v · cos 25°. Die Hilfsfunktion <code>gekippt(u, v)</code> rechnet das aus."),
             ("Schlitz nur, wenn gewünscht",
              "<code>if kabel &gt; 0:</code> – nur dann entstehen Skizze und Tasche für den Schlitz. Die Skizze liegt "
-             "in Höhe der Lippe, die Tasche „ThroughAll“ schneidet durch Lippe und Boden."),
+             "in Höhe der Lippe, die Tasche „durch alles“ schneidet durch Lippe und Boden."),
         ],
         "chat": "Ich möchte in MINT-CAD einen Handyständer bauen. Erkläre mir zuerst nur, wie ich ein Rechteck um "
                 "65° kippe und wie man die neuen Eckpunkte mit Sinus und Kosinus ausrechnet. Den Rest baue ich selbst.",
@@ -155,7 +157,8 @@ AUFGABEN = [
             ("Die Schleife",
              "<code>for i in range(int(anzahl)):</code><br><code>d = kleinster + i * schritt</code> (3, 4, 5, …)<br>"
              "<code>x = rand + i * abstand</code> (10, 25, 40, …)<br>Jeder Durchlauf fügt der Skizze „Bohrbild“ einen "
-             "Kreis mit dem Radius <code>(d + spiel) / 2</code> hinzu."),
+             "Kreis mit dem Durchmesser <code>d + spiel</code> hinzu. Weil jedes Loch einen anderen Durchmesser hat, "
+             "schneidet sie EINE Tasche aus – eine Bohrung hätte nur einen Durchmesser."),
             ("Die Länge des Blocks",
              "Zwischen der ersten und letzten Lochmitte liegen <code>anzahl - 1</code> Abstände. Dazu kommt vorn und "
              "hinten der Rand: <code>laenge = (anzahl - 1) * abstand + 2 * rand</code>."),
@@ -186,20 +189,19 @@ AUFGABEN = [
         "hilfen": [
             ("Ein Profil statt zwei Quader",
              "Platte und Schenkel sind zusammen ein Profil in der Vorderansicht (Ebene XZ): (0, 0), (60, 0), "
-             "(60, 30), (48, 30), (48, 8), (0, 8). Ein Pad zieht es 40 mm in die Breite."),
+             "(60, 30), (48, 30), (48, 8), (0, 8). Ein Pad zieht es 40 mm in die Breite – symmetrisch zur Skizze, "
+             "dann liegt die Mitte der Breite bei y = 0."),
             ("Die richtige Kante finden",
-             "In der Oberfläche: die Kante anklicken und auf <b>Fase</b> klicken. Im Skript: Ein Körper hat viele "
-             "Kanten (<code>winkel.Shape.Edges</code>). Die gesuchte liegt ganz oben (z = 30) und innen "
-             "(x = 60 − 12 = 48): Liegen <code>ZMin</code> und <code>ZMax</code> ihrer <code>BoundBox</code> bei 30 "
-             "und <code>XMin</code> und <code>XMax</code> bei 48, ist es die richtige. Dann "
-             "<code>PartDesign::Chamfer</code> mit <code>Base = (winkel, [\"EdgeN\"])</code> und "
-             "<code>Size = fase</code>."),
+             "In der Oberfläche: die Kante anklicken und auf <b>Fase</b> klicken – als letzten Schritt (Regel 2). "
+             "Im Skript: Die gesuchte Kante liegt ganz oben (z = 30) und innen (x = 60 − 12 = 48). "
+             "<code>cad.fase(koerper, \"Fase_Innenkante\", fase, [(48, 0, 30)])</code> nimmt die Kante, die dem "
+             "Punkt (48, 0, 30) am nächsten liegt."),
             ("Waagerecht bohren",
-             "Für die Querbohrung kommt der Kreis in eine Skizze auf der Außenseite des Schenkels (Ebene YZ bei "
-             "x = 60). Die Tasche „ThroughAll“ schneidet von dort waagerecht durch den Schenkel."),
+             "Für die Querbohrung kommt der Mittelpunkt in eine Skizze auf der YZ-Ebene, 60 mm verschoben (Außenseite "
+             "des Schenkels). Eine Bohrung „durch alles“ geht von dort waagerecht durch den Schenkel."),
         ],
-        "chat": "Wie finde ich in meinem MINT-CAD-Skript die obere Innenkante meines Winkels, um nur diese eine "
-                "Kante mit PartDesign::Chamfer anzufasen? Erklär es mir an meinem Code.",
+        "chat": "Wie wähle ich in meinem MINT-CAD-Skript die obere Innenkante meines Winkels, um nur diese eine "
+                "Kante mit cad.fase anzufasen? Erklär es mir an meinem Code.",
         "weiter": "Erstelle im Arbeitsbereich <b>TechDraw</b> eine technische Zeichnung mit drei Ansichten: Fase, "
                   "Stufe und alle Bohrungen erscheinen, verdeckte Kanten gestrichelt. Vergleiche sie mit einer "
                   "Zeichnung, die du von Hand gemacht hast.",
@@ -225,8 +227,8 @@ AUFGABEN = [
              "Skizziere das L in der Vorderansicht (Ebene XZ) als geschlossenen Linienzug mit sechs Punkten: "
              "(0, 0), (80, 0), (80, 5), (5, 5), (5, 80), (0, 80). Ein Pad zieht es 30 mm in die Breite."),
             ("Die Rippe",
-             "Die Rippe ist ein Dreieck in derselben Ebene: (5, 5), (50, 5), (5, 50). Die Skizze liegt in der Mitte "
-             "der Breite, das Pad ist 4 mm lang."),
+             "Die Rippe ist ein Dreieck in derselben Ebene: (5, 5), (50, 5), (5, 50). Ein Pad 4 mm, symmetrisch zur "
+             "Skizze, setzt sie genau in die Mitte der Breite."),
             ("So rechnest du mit FEM",
              "Öffne im KI-Assistenten den Reiter <b>FEM</b>. Klicke im 3D-Fenster die Rückseite des senkrechten "
              "Schenkels an (sie liegt an der Wand) → <b>📌 Einspannung</b>. Dann die Oberseite des waagerechten "
@@ -335,11 +337,13 @@ class AufgabenDialog(QtWidgets.QDialog):
         self.text.anchorClicked.connect(self._link)
         rechts.addWidget(self.text, 1)
         knoepfe = QtWidgets.QHBoxLayout()
-        self.b_chat = QtWidgets.QPushButton("💬 Idee für den Chat kopieren")
+        self.b_chat = QtWidgets.QPushButton("💬 Für den Chat kopieren")
         self.b_chat.clicked.connect(self._chat)
         self.b_loesung = QtWidgets.QPushButton("▶ Musterlösung laden")
         self.b_loesung.setToolTip("Erst selbst probieren! Die Lösung entsteht in einem neuen Dokument.")
         self.b_loesung.clicked.connect(self._loesung)
+        self.b_loesung.setVisible(FreeCAD.ParamGet("User parameter:BaseApp/Preferences/MintCAD/KI")
+                                  .GetBool("Musterloesungen", True))
         schliessen = QtWidgets.QPushButton("Schließen")
         schliessen.clicked.connect(self.close)
         knoepfe.addWidget(self.b_chat)
@@ -359,9 +363,7 @@ class AufgabenDialog(QtWidgets.QDialog):
              "<p><b>Lernziel:</b> %s</p>" % a["lernziel"],
              "<p><b>Auftrag:</b></p><ul>%s</ul>" % "".join("<li>%s</li>" % x for x in a["auftrag"]),
              "<p><b>Kontrolle:</b> %s</p>" % a["kontrolle"],
-             "<p><b>So gehst du vor:</b> Skizze auf Papier machen, dann selbst konstruieren – in der "
-             "MINT-CAD-Oberfläche oder mit der KI im Chat. Verstehst du eine Zeile nicht, markiere sie im Reiter "
-             "Code und wähle im Rechtsklick-Menü „Erklär mir das“.</p>",
+             self._vorgehen(),
              "<p><b>Hilfen</b> (nur aufklappen, wenn du nicht weiterkommst):</p>"]
         for i, (titel, text) in enumerate(a["hilfen"]):
             key = "%s:%d" % (a["datei"], i)
@@ -369,7 +371,11 @@ class AufgabenDialog(QtWidgets.QDialog):
                 h.append("<p>▼ <a href='hilfe:%d'>Hilfe %d: %s</a><br>%s</p>" % (i, i + 1, titel, text))
             else:
                 h.append("<p>▶ <a href='hilfe:%d'>Hilfe %d: %s</a></p>" % (i, i + 1, titel))
-        h.append("<p><b>Idee für den Chat:</b><br><i>%s</i></p>" % a["chat"])
+        if self._tutor():
+            h.append("<p><b>Für den Tutor:</b> „Für den Chat kopieren“ schickt den Auftrag an den Tutor. Er hilft "
+                     "dir beim Planen, verrät aber keine Lösung.</p>")
+        else:
+            h.append("<p><b>Idee für den Chat:</b><br><i>%s</i></p>" % a["chat"])
         h.append("<p><b>Weiterdenken:</b> %s</p>" % a["weiter"])
         bar = self.text.verticalScrollBar().value()
         self.text.setHtml("".join(h))
@@ -382,8 +388,33 @@ class AufgabenDialog(QtWidgets.QDialog):
             self.offen ^= {key}
             self._zeigen()
 
+    @staticmethod
+    def _tutor():
+        import MintCADKI
+        return MintCADKI.modus() == "Tutor"
+
+    def _vorgehen(self):
+        if self._tutor():
+            return ("<p><b>So gehst du vor:</b> Skizze auf Papier machen, dann im KI-Assistenten (Reiter Tutor) "
+                    "deinen Plan aufschreiben und selbst konstruieren. Mit „🔍 Konstruktion prüfen“ kontrollierst "
+                    "du dein Modell. Erst wenn du nicht weiterkommst: Hilfen hier oder Hinweise beim Tutor.</p>")
+        return ("<p><b>So gehst du vor:</b> Skizze auf Papier machen, dann selbst konstruieren – in der "
+                "MINT-CAD-Oberfläche oder mit der KI im Chat. Verstehst du eine Zeile nicht, markiere sie im Reiter "
+                "Code und wähle im Rechtsklick-Menü „Erklär mir das“.</p>")
+
+    def showEvent(self, e):
+        self._zeigen()
+        super().showEvent(e)
+
     def _chat(self):
-        self.panel._copy(self.aufgabe()["chat"], "Idee für den Chat")
+        a = self.aufgabe()
+        if self._tutor():
+            import re
+            auftrag = [re.sub(r"<[^>]+>", "", x).replace("&gt;", ">").replace("&lt;", "<") for x in a["auftrag"]]
+            lernziel = re.sub(r"<[^>]+>", "", a["lernziel"])
+            self.panel._copy(KP.task_report(a["titel"], auftrag, lernziel), "Aufgabe für den Tutor")
+        else:
+            self.panel._copy(a["chat"], "Idee für den Chat")
 
     def _loesung(self):
         a = self.aufgabe()

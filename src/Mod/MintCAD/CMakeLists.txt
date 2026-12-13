@@ -17,9 +17,11 @@ SET(MintCAD_SRCS
     MintCADKIAufgaben.py
     MintCADKIFem.py
     MintCADKIParams.py
+    MintCADKIPruefen.py
     MintCADKIPrompts.py
     MintCADKIRunner.py
     MintCADKISicherheit.py
+    MintCADKITutor.py
     MintCADUpdate.py
     MintCADUpdater.py
     MintCADVersion.py
